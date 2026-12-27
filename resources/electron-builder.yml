@@ -1,4 +1,4 @@
-appId: com.logseq.logseq
+appId: io.github.air391.logseq
 electronUpdaterCompatibility: ">=2.16"
 
 directories:
@@ -36,19 +36,7 @@ files:
 toolsets:
   appimage: "1.0.2"
 
-protocols:
-  - name: logseq
-    schemes:
-      - logseq
-
-publish:
-  - provider: github
-    owner: logseq
-    repo: logseq
-
 extraResources:
-  - from: .agents/skills/logseq-cli/SKILL.md
-    to: .agents/skills/logseq-cli/SKILL.md
   - from: ../sidecar
     to: sidecar
 

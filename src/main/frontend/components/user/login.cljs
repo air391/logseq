@@ -341,7 +341,7 @@
 
     nil))
 
-(hsx/defc page-impl
+(hsx/defc official-page
   []
   [:div.cp__user-login
      (authenticator
@@ -357,6 +357,39 @@
         (let [sign-out!' (.-signOut op)
               user' (bean/->clj (.-sessionUser op))]
           (user-pane sign-out!' user'))))])
+
+(hsx/defc private-login []
+  (let [profile (config/oidc-profile)
+        [issuer set-issuer!] (hooks/use-state (or (some-> profile (aget "issuer")) ""))
+        [client set-client!] (hooks/use-state (or (some-> profile (aget "clientId")) ""))
+        [server set-server!] (hooks/use-state (or (config/get-custom-sync-server-url) ""))
+        [pending set-pending!] (hooks/use-state false)
+        [failed set-failed!] (hooks/use-state false)
+        field (fn [label value setter]
+                [:label.block label
+                 [:input.w-full.border.rounded.p-2
+                  {:value value :disabled pending :autoCapitalize "none" :spellCheck false
+                   :onChange (fn [e] (setter (.. e -target -value)))}]])]
+    [:div.cp__user-login.flex.flex-col.gap-3.p-4
+     (field (t :account/oidc-issuer) issuer set-issuer!)
+     (field (t :account/oidc-client) client set-client!)
+     (field (t :account/oidc-server) server set-server!)
+     (when failed [:p.text-red-500 {:role "alert"} (t :account/auth-error-generic)])
+     (shui/button
+      {:disabled (or pending (some string/blank? [issuer client server]))
+       :onClick (fn [_]
+                  (set-pending! true)
+                  (set-failed! false)
+                  (-> (user/<private-login! (string/trim issuer) (string/trim client) (string/trim server))
+                      (.then (fn [_] (shui/dialog-close!)))
+                      (.catch (fn [_] (set-pending! false) (set-failed! true)))))}
+      (if pending (t :account/oidc-waiting) (t :account/oidc-login)))]))
+
+(hsx/defc page-impl []
+  (if (aget js/window "privateOidc")
+    (private-login)
+    (official-page)))
+
 
 (hsx/defc dialog-inner
   []

@@ -1,0 +1,1 @@
+{"name":"logseq-private-auth","private":true,"type":"module","scripts":{"test":"node --test test.mjs","build":"esbuild client.mjs --bundle --format=iife --target=chrome110 --outfile=../static/js/private-auth.js"},"dependencies":{"oauth4webapi":"3.8.9"},"devDependencies":{"esbuild":"0.25.12"}}

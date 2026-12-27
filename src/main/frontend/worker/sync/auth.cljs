@@ -2,6 +2,7 @@
   "Auth and endpoint helpers for db sync."
   (:require [clojure.string :as string]
             [frontend.worker-common.util :as worker-util]
+            [frontend.worker.ui-request :as ui-request]
             [frontend.worker.state :as worker-state]
             [frontend.worker.sync.util :as sync-util]
             [logseq.common.util :as common-util]
@@ -81,7 +82,9 @@
   (let [token (sync-util/auth-token)
         token-expired? (id-token-expired? token)]
     (if (and (not (sync-util/cli-node-owner?)) token-expired?)
-      (p/let [{:keys [id-token access-token]} (<refresh-id&access-token)]
+      (p/let [{:keys [id-token access-token]} (if (= "private-oidc" (:auth/oauth-domain @worker-state/*state))
+                                               (ui-request/<request :oidc-refresh {})
+                                               (<refresh-id&access-token))]
         (when-not (seq id-token)
           (throw (ex-info "worker auth refresh returned empty id-token"
                           {:code :auth-refresh-empty-id-token})))

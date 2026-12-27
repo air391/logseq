@@ -215,11 +215,11 @@
     (cond-> (if (nil? (:git/current-repo payload))
               (dissoc payload :git/current-repo)
               payload)
-      (seq config/OAUTH-DOMAIN)
-      (assoc :auth/oauth-domain config/OAUTH-DOMAIN)
+      (seq (config/oauth-domain))
+      (assoc :auth/oauth-domain (config/oauth-domain))
 
-      (seq config/COGNITO-CLIENT-ID)
-      (assoc :auth/oauth-client-id config/COGNITO-CLIENT-ID))))
+      (seq (if-let [profile (config/oidc-profile)] (aget profile "clientId") config/COGNITO-CLIENT-ID))
+      (assoc :auth/oauth-client-id (if-let [profile (config/oidc-profile)] (aget profile "clientId") config/COGNITO-CLIENT-ID)))))
 
 (defn- <sync-auth-state-to-db-worker!
   []

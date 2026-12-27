@@ -5,6 +5,7 @@
             [frontend.common.thread-api :as thread-api]
             [frontend.common.crypt :as crypt]
             [frontend.context.i18n :as i18n]
+            [frontend.handler.user :as user-handler]
             [frontend.handler.e2ee :as e2ee-handler]
             [frontend.handler.file-graph-import :as file-graph-import]
             [frontend.handler.notification :as notification]
@@ -110,6 +111,10 @@
 (defn- <db-worker-ui-action
   [action payload]
   (case action
+    :oidc-refresh
+    (p/let [_ (user-handler/<restore-private!)]
+      {:id-token (state/get-auth-id-token) :access-token (state/get-state :auth/access-token)})
+
     :request-e2ee-password
     (p/let [password-promise (state/pub-event! [:rtc/request-e2ee-password payload])
             password password-promise]

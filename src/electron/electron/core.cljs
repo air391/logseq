@@ -431,14 +431,14 @@
                   (js-utils/disableXFrameOptions win)
 
                   (db/ensure-graphs-dir!)
-                  (install-cli-launcher!)
+                  nil
 
                   (handle-deferred-deeplink! win startup-target remaining-urls)
                   (maybe-warn-wrong-release!)
 
                   (vreset! *setup-fn
                            (fn []
-                             (let [t1 (setup-updater! win)
+                             (let [t1 nil
                                    t2 (setup-app-manager! win)
                                    t3 (handler/set-ipc-handler! win)
                                    t4 (server/setup! win)
@@ -492,6 +492,7 @@
                         (.quit app')))))))
 
 (defn main []
+  (aset (.-env js/process) "LOGSEQ_GRAPHS_DIR" (node-path/join (.getPath app "userData") "graphs"))
   (if-not (.requestSingleInstanceLock app)
     (.quit app)
     (let [privileges {:standard        true
@@ -512,7 +513,7 @@
                             {:scheme     FILE_ASSETS_SCHEME
                              :privileges (assoc privileges :stream true)}]))
 
-      (register-default-protocol-client! app)
+      (js/require (node-path/join js/__dirname "js" "oidc-main.cjs"))
       (set-app-menu!)
       (i18n/on-locale-change! set-app-menu!)
       (setup-deeplink!)

@@ -291,7 +291,7 @@
   (let [asset-type (:logseq.property.asset/type asset)
         asset-uuid (some-> (:block/uuid asset) str)
         external-url (:logseq.property.asset/external-url asset)
-        token (state/get-auth-id-token)]
+        token (when-not (config/oidc?) (state/get-auth-id-token))]
     (if (or (not (string? asset-type)) (string/blank? asset-type) external-url (nil? asset-uuid))
       (p/resolved nil)
       (p/let [repo-dir (config/get-repo-dir repo)
@@ -335,7 +335,7 @@
 
 (defn- <upload-custom-publish-assets!
   [repo graph-uuid]
-  (let [token (state/get-auth-id-token)
+  (let [token (when-not (config/oidc?) (state/get-auth-id-token))
         asset-uuid "publish"]
     (p/let [results (p/all
                      (map (fn [{:keys [path type content-type meta-key asset-name]}]
@@ -358,7 +358,7 @@
 
 (defn- <post-publish!
   [payload {:keys [password custom-assets]}]
-  (let [token (state/get-auth-id-token)
+  (let [token (when-not (config/oidc?) (state/get-auth-id-token))
         headers (cond-> {"content-type" "application/transit+json"}
                   token (assoc "authorization" (str "Bearer " token)))]
     (p/let [page-password (some-> password string/trim)
@@ -456,7 +456,7 @@
 
 (defn <unpublish-page! [page-uuid published-url]
   (let [repo (state/get-current-repo)
-        token (state/get-auth-id-token)
+        token (when-not (config/oidc?) (state/get-auth-id-token))
         endpoint (try (unpublish-endpoint (config/publish-api-base) published-url)
                       (catch :default _ nil))
         show-error! #(notification/show! (t :publish/unpublish-error) :error)]

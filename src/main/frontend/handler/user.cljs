@@ -12,6 +12,7 @@
             [frontend.config :as config]
             [frontend.context.i18n :refer [t]]
             [frontend.debug :as debug]
+            [frontend.handler.e2ee :as e2ee]
             [frontend.handler.notification :as notification]
             [frontend.state :as state]
             [frontend.util :as util]
@@ -38,7 +39,9 @@
           (#(base64/decodeString % true))
           js/JSON.parse
           (js->clj :keywordize-keys true)
-          (update :cognito:username decode-username)))
+          ((fn [claims]
+             (assoc claims :cognito:username
+                    (decode-username (or (:cognito:username claims) (:preferred_username claims) (:email claims) "")))))))
 
 (defn- parse-jwt-safe
   [jwt]
@@ -189,7 +192,7 @@
                             :client_id config/COGNITO-CLIENT-ID
                             :refresh_token refresh-token}}))
 
-(defn <refresh-id-token&access-token
+(defn- <refresh-official
   "Refresh id-token and access-token"
   []
   (go
@@ -230,6 +233,60 @@
           :else                         ; ok
           (when (and (:id_token (:body resp)) (:access_token (:body resp)))
             (set-tokens! (:id_token (:body resp)) (:access_token (:body resp)))))))))
+
+(def ^:private private-key "private-oidc-session-v1")
+
+(defn- <save-private! [value]
+  (p/let [_ (e2ee/<native-save-secret! private-key value)
+          check (e2ee/<native-get-secret private-key)]
+    (= check value)))
+
+(defn- <accept-private! [tokens]
+  (let [id (aget tokens "id")
+        user (parse-jwt id)
+        first? (nil? (state/get-auth-id-token))]
+    (p/let [_ (when (and first? @state/*db-worker)
+                (state/<invoke-db-worker :thread-api/set-db-sync-config
+                                         {:enabled? true
+                                          :ws-url (config/db-sync-ws-url)
+                                          :http-base (config/db-sync-http-base)}))]
+      (when (and (config/oidc?) (not= id (state/get-auth-id-token)))
+        (state/set-auth-refresh-token (aget tokens "wrap"))
+        (state/set-auth-access-token (aget tokens "access"))
+        (state/set-auth-id-token id (:sub user))
+        (state/set-state! :auth/current-login-user user)
+        (state/pub-event! [:rtc/sync-app-state])
+        (when first? (state/pub-event! [:user/fetch-info-and-graphs])))
+      true)))
+
+(defn <private-login! [issuer client server]
+  (-> (js-invoke (aget js/window "privateOidc") "signIn" issuer client server <save-private!)
+      (p/then <accept-private!)))
+
+(defn <restore-private! []
+  (-> (js-invoke (aget js/window "privateOidc") "resume"
+                 #(e2ee/<native-get-secret private-key) <save-private!)
+      (p/then <accept-private!)))
+
+(defn start-private-session! []
+  (let [resume (fn [& _]
+                 (when (config/oidc?)
+                   (-> (<restore-private!)
+                       (p/catch (fn [_] (js/console.warn "Private session unavailable"))))))]
+    (resume)
+    (.addEventListener js/window "online" resume)
+    (.addEventListener js/window "focus" resume)
+    (js/setInterval resume 30000)))
+
+(defn <refresh-id-token&access-token []
+  (if (aget js/window "privateOidc")
+    (let [out (async/promise-chan)]
+      (-> (<restore-private!)
+          (p/then (fn [_] (async/put! out true)))
+          (p/catch (fn [_] (async/close! out))))
+      out)
+    (<refresh-official)))
+
 
 (defn restore-tokens-from-localstorage
   "Refresh id-token&access-token, pull latest repos, returns nil when tokens are not available."
@@ -312,8 +369,13 @@
 
 (defn logout []
   (clear-e2ee-password!)
-  (clear-tokens)
-  (.clear js/localStorage)
+  (if (config/oidc?)
+    (do (state/set-auth-id-token nil)
+        (state/set-auth-access-token nil)
+        (state/set-auth-refresh-token nil)
+        (js-invoke (aget js/window "privateOidc") "clear")
+        (e2ee/<native-delete-secret! private-key))
+    (do (clear-tokens) (.clear js/localStorage)))
   (state/clear-user-info!)
   (state/pub-event! [:user/logout])
   (state/set-state! :auth/current-login-user :logout))
@@ -406,7 +468,7 @@
 
 (defn <upload-user-avatar
   [avatar-str]
-  (when-let [token (state/get-auth-id-token)]
+  (when-let [token (when-not (config/oidc?) (state/get-auth-id-token))]
     (p/let [{:keys [status body] :as resp}
             (http/post
              (str "https://" config/API-DOMAIN "/logseq/get_presigned_user_avatar_put_url")

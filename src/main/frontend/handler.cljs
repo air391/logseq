@@ -209,8 +209,10 @@
       (set-global-error-notification!)
 
       (register-components-fns!)
-      (user-handler/restore-tokens-from-localstorage)
-      (user.login/setup-configure!)
+      (if (aget js/window "privateOidc")
+        (user-handler/start-private-session!)
+        (do (user-handler/restore-tokens-from-localstorage)
+            (user.login/setup-configure!)))
       (when (util/electron?)
         (el/listen!))
 

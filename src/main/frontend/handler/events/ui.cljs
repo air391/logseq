@@ -501,11 +501,11 @@
   (state/set-state! [:ui/loading? :login] false)
   (async/go
     (let [session (state/get-state :auth/graph-session)
-          result (async/<! (user-handler/<user-info user-handler/remoteapi))]
+          result (if (config/oidc?) {} (async/<! (user-handler/<user-info user-handler/remoteapi)))]
       (when (and session (= session (state/get-state :auth/graph-session)) (map? result))
         (state/set-user-info! result)
         (when-let [uid (user-handler/user-uuid)]
-          (sentry-event/set-user! uid)
+          (when-not (config/oidc?) (sentry-event/set-user! uid))
           (ensure-user-rsa-keys-if-possible!))
         (when (user-handler/can-list-remote-graphs?)
           (async/<! (p->c (rtc-handler/<get-remote-graphs)))

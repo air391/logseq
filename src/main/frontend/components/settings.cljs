@@ -577,7 +577,7 @@
 
 (defn version-row [t version]
   (row-with-button-action {:left-label (t :settings.general/current-version)
-                           :action     (app-updater version)
+                           :action     [:span version]
                            :-for       "current-version"}))
 
 (defn developer-mode-row [t developer-mode?]
@@ -936,7 +936,7 @@
         developer-mode? (rfx/use-sub [:ui/developer-mode?])
         https-agent-opts (rfx/use-sub [:electron/user-cfgs :settings/agent])]
     [:div.panel-wrap.is-advanced
-     (when (and (or util/mac? util/win32?) (util/electron?)) (app-auto-update-row t))
+     nil
      (usage-diagnostics-row t instrument-disabled?)
      (when-not (mobile-util/native-platform?) (developer-mode-row t developer-mode?))
      (sync-server-url-row)

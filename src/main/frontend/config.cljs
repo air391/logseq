@@ -48,19 +48,27 @@
     "http://127.0.0.1:8787"
     "https://api.logseq.io"))
 
+(defn oidc-profile []
+  (when (and (exists? js/window) (aget js/window "privateOidc"))
+    (js-invoke (aget js/window "privateOidc") "profile")))
+
+(defn oidc? [] (some? (oidc-profile)))
+
+(defn oauth-domain [] (if (oidc?) "private-oidc" OAUTH-DOMAIN))
+
 (defn get-custom-sync-server-url
   "Read the user-configured custom sync server URL from localStorage.
    Returns nil when not set or empty."
   []
   (when-not util/node-test?
-    (let [v (.getItem js/localStorage "sync-server-url")]
+    (let [v (if-let [profile (oidc-profile)] (aget profile "sync") (.getItem js/localStorage "sync-server-url"))]
       (when (and (string? v) (not (string/blank? v)))
         v))))
 
 (defn set-custom-sync-server-url!
   "Persist the custom sync server URL to localStorage. Pass nil or empty string to clear."
   [url]
-  (when-not util/node-test?
+  (when-not (or util/node-test? (oidc?))
     (if (or (nil? url) (string/blank? url))
       (.removeItem js/localStorage "sync-server-url")
       (.setItem js/localStorage "sync-server-url" (string/trim url)))))

@@ -1,0 +1,109 @@
+name: Private clients
+on:
+  push:
+    branches: [feat/selfhost-oidc]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: private-clients-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  ENABLE_FILE_SYNC_PRODUCTION: 'true'
+  ENABLE_PLUGINS: 'false'
+jobs:
+  compile:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [desktop, android]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: DeLaGuardo/setup-clojure@13.5
+        with:
+          cli: '1.12.4.1618'
+      - working-directory: oidc
+        run: |
+          npm ci
+          npm test
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: clj-${{ matrix.platform }}-${{ hashFiles('**/deps.edn') }}
+      - run: pnpm install --frozen-lockfile
+      - if: matrix.platform == 'desktop'
+        run: |
+          pnpm exec gulp build
+          pnpm cljs:release-electron
+          pnpm db-worker-node:bundle
+          pnpm webpack-app-build
+          cp dist/db-worker-node.js static/js/
+          cp resources/js/oidc-main.cjs static/js/
+          npm --prefix oidc run build
+          grep -q private-auth static/index.html
+      - if: matrix.platform == 'desktop'
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-runtime
+          retention-days: 2
+          include-hidden-files: true
+          path: |
+            static
+            deps/graph-lifecycle
+            sidecar
+      - if: matrix.platform == 'android'
+        run: |
+          pnpm release-mobile
+          npm --prefix oidc run build
+          cp static/js/private-auth.js static/mobile/js/
+          grep -q private-auth static/mobile/index.html
+          pnpm exec cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - if: matrix.platform == 'android'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Logseq-Private-Android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+  windows:
+    needs: compile
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-runtime
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+          package_json_file: static/package.json
+      - working-directory: static
+        run: pnpm install --frozen-lockfile
+      - working-directory: static
+        run: pnpm exec electron-builder --config electron-builder.yml --win zip --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Logseq-Private-Windows-x64
+          path: static/dist/*.zip
+          if-no-files-found: error
