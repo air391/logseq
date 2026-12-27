@@ -259,7 +259,7 @@
                    (assoc settings :type (:protocol settings))
 
                    :else
-                   {:type "system"})]
+                   {:type "direct"})]
     (logger/info "restore proxy settings" settings)
     (<set-proxy settings)))
 

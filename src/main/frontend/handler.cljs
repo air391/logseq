@@ -210,7 +210,8 @@
 
       (register-components-fns!)
       (if (aget js/window "privateOidc")
-        (user-handler/start-private-session!)
+        ;; Startup graph hydration can replace the remote list and the active worker.
+        (p/then state/app-ready-promise (fn [_] (user-handler/start-private-session!)))
         (do (user-handler/restore-tokens-from-localstorage)
             (user.login/setup-configure!)))
       (when (util/electron?)
