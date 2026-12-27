@@ -68,4 +68,6 @@
                (#(base64/decodeString % true))
                js/JSON.parse
                (js->clj :keywordize-keys true)
-               (update :cognito:username decode-username)))))
+               ((fn [claims]
+                  (assoc claims :cognito:username
+                         (decode-username (or (:cognito:username claims) (:preferred_username claims) (:email claims) "")))))))))

@@ -14,7 +14,10 @@ async function transport(url, init) {
 
 let context, session, inFlight, generation = 0
 const storage = window.localStorage
-const profile = () => JSON.parse(storage.getItem(key) || 'null')
+const profile = () => {
+  const config = JSON.parse(storage.getItem(key) || 'null')
+  return config ? settings(config.issuer, config.clientId, config.sync) : null
+}
 const same = (a,b) => a && b && a.issuer === b.issuer && a.clientId === b.clientId && a.sync === b.sync
 const check = (n) => { if (n !== generation) throw Error('Login canceled') }
 const getPublicState = () => ({id:session.id, access:session.access, wrap:session.wrap})
@@ -23,7 +26,7 @@ async function save(config, value, persist, n) {
   if (!await persist(JSON.stringify({refresh:value.refresh, wrap:value.wrap, sub:value.sub, config}))) throw Error('Secure storage unavailable')
   check(n)
   storage.setItem(key, JSON.stringify(config))
-  session=value
+  session={...value, config}
   return getPublicState()
 }
 async function signIn(issuer, client, sync, persist) {
@@ -35,6 +38,8 @@ async function signIn(issuer, client, sync, persist) {
   const value=await login(ctx,win?windowsRedirect:androidRedirect,
     async url=>(await call('authorize',{url})).url)
   check(n)
+  const previous = profile()
+  if (previous && !same(config,previous)) throw Error("Sign out before changing server")
   context=ctx
   return save(config,value,persist,n)
 }
@@ -46,7 +51,7 @@ async function resume(read,persist) {
   const run=async()=>{
     const saved=session || JSON.parse(await read())
     check(n)
-    if (!session && !same(config,saved?.config)) throw Error('Profile changed')
+    if (!same(config,saved?.config)) throw Error('Profile changed')
     if (saved.id && saved.until > Date.now()+45000) { session=saved; return getPublicState() }
     const ctx=context || await discover(settings(config.issuer,config.clientId,config.sync),transport)
     check(n)

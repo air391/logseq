@@ -86,8 +86,8 @@
                       (seq (config/oauth-domain))
                       (assoc :auth/oauth-domain (config/oauth-domain))
 
-                      (seq (if-let [profile (config/oidc-profile)] (aget profile "clientId") config/COGNITO-CLIENT-ID))
-                      (assoc :auth/oauth-client-id (if-let [profile (config/oidc-profile)] (aget profile "clientId") config/COGNITO-CLIENT-ID))))
+                      (seq (config/oauth-client-id))
+                      (assoc :auth/oauth-client-id (config/oauth-client-id))))
         sync! (fn []
                 (let [m (app-state)]
                   (when-not (= @last-state m)

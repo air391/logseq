@@ -62,7 +62,7 @@
   (some->
    (* 1000 (:exp parsed-jwt))
    tc/from-long
-   (t/before? (-> 1 t/hours t/from-now))))
+   (t/before? (if (config/oidc?) (-> 45 t/seconds t/from-now) (-> 1 t/hours t/from-now)))))
 
 (defn- almost-expired-or-expired?
   [parsed-jwt]
@@ -370,14 +370,15 @@
 (defn logout []
   (clear-e2ee-password!)
   (if (config/oidc?)
-    (do (state/set-auth-id-token nil)
+    (do (when @state/*db-worker (state/<invoke-db-worker :thread-api/db-sync-stop))
+        (state/set-auth-id-token nil)
         (state/set-auth-access-token nil)
         (state/set-auth-refresh-token nil)
         (js-invoke (aget js/window "privateOidc") "clear")
         (e2ee/<native-delete-secret! private-key))
     (do (clear-tokens) (.clear js/localStorage)))
   (state/clear-user-info!)
-  (state/pub-event! [:user/logout])
+  (when-not (aget js/window "privateOidc") (state/pub-event! [:user/logout]))
   (state/set-state! :auth/current-login-user :logout))
 
 (defn upgrade []
@@ -497,6 +498,8 @@
   (-> resp (:body) (get-json-body)))
 
 (defn- <request-once [api-name body token]
+  (when (aget js/window "privateOidc")
+    (throw (ex-info "Legacy file sync disabled" {})))
   (go
     (let [resp (http/post (str "https://" config/API-DOMAIN "/file-sync/" api-name)
                           {:oauth-token token

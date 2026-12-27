@@ -719,7 +719,7 @@
 (defn sync-server-url-row []
   (row-with-button-action
    {:left-label (t :settings.sync-server/url)
-    :action (sync-server-url-button)}))
+    :action (if (config/oidc?) [:span (config/get-custom-sync-server-url)] (sync-server-url-button))}))
 
 (hsx/defc publish-server-url-settings-container
   []

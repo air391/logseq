@@ -626,7 +626,7 @@
   [state]
   (transit/write kv-transit-writer state))
 
-(def ^:private keychain-service "Logseq E2EE")
+(def ^:private keychain-service "Logseq Private E2EE")
 
 (defn- <save-secret-text!
   [kv key text]

@@ -54,6 +54,9 @@
 
 (defn oidc? [] (some? (oidc-profile)))
 
+(defn oauth-client-id []
+  (if-let [profile (oidc-profile)] (aget profile "clientId") COGNITO-CLIENT-ID))
+
 (defn oauth-domain [] (if (oidc?) "private-oidc" OAUTH-DOMAIN))
 
 (defn get-custom-sync-server-url

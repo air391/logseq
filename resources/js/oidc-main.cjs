@@ -7,7 +7,8 @@ function authorize(target) {
   if (!state || target.searchParams.get('redirect_uri') !== redirect) throw Error('Invalid callback')
   return new Promise((resolve,reject)=>{
     const server=http.createServer((req,res)=>{
-      const url=new URL(req.url,redirect)
+      let url
+      try { url=new URL(req.url,redirect) } catch { res.writeHead(400).end(); return }
       if (req.method!=='GET' || req.headers.host!=='localhost:8765' ||
           url.origin+url.pathname!==redirect || url.searchParams.get('state')!==state) {
         res.writeHead(400).end()
@@ -34,7 +35,7 @@ ipcMain.handle('private-oidc',async(event,method,data)=>{
      !event.senderFrame.url.startsWith('lsp://logseq.com/'))throw Error('Unexpected caller')
   const url=new URL(data.url)
   if(url.protocol!=='https:' || url.username || url.password || url.hash)throw Error('HTTPS required')
-  if(method==='authorize')return authorize(url)
+  if(method==='authorize' && url.pathname.endsWith('/protocol/openid-connect/auth'))return authorize(url)
   if(method!=='request' || !/\/(?:\.well-known\/openid-configuration|protocol\/openid-connect\/(?:token|certs))$/.test(url.pathname))throw Error('Unexpected endpoint')
   const res=await fetch(url,{method:data.body?'POST':'GET',body:data.body||undefined,
     headers:data.body?{'Content-Type':'application/x-www-form-urlencoded'}:{},
