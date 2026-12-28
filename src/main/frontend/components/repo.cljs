@@ -312,11 +312,28 @@
                                                      (state/set-state! :rtc/loading-graphs? false)))))))))}
               (t :graph/leave-action))))))]]]))
 
+(defn- remote-list-error [error]
+  (let [status (:status (ex-data error))]
+    (cond
+      (#{401 403} status) (t :graph/remote-login-error)
+      (number? status) (t :graph/remote-http-error status)
+      (= :expired-token (:type (ex-data error))) (t :graph/remote-login-error)
+      :else (t :graph/remote-network-error))))
+
 (hsx/defc repos-cp
   []
   (let [session (rfx/use-sub [:auth/graph-session])
         login? (boolean (rfx/use-sub [:auth/id-token]))
-        list-remotes? (and login? (user-handler/can-list-remote-graphs?))
+        auth-ready? (seq (rfx/use-sub [:auth/refresh-token]))
+        list-remotes? (boolean (and login? auth-ready? (user-handler/can-list-remote-graphs?)))
+        private-mobile? (and (mobile-util/native-android?) (config/oidc?))
+        [list-error set-list-error!] (hooks/use-state nil)
+        refresh! (fn []
+                   (set-list-error! nil)
+                   (-> (rtc-handler/<get-remote-graphs)
+                       (p/catch (fn [error]
+                                  (when (= session (state/get-state :auth/graph-session))
+                                    (set-list-error! (remote-list-error error)))))))
         repos (rfx/use-sub [:me :repos])
         repos (util/distinct-by :url repos)
         remotes (rfx/use-sub [:rtc/graphs])
@@ -336,9 +353,9 @@
         (group-by (fn [graph] (= "manager" (:graph<->user-user-type graph))) remote-graphs)]
     (hooks/use-effect!
      (fn []
-       (when list-remotes?
-         (rtc-handler/<get-remote-graphs)))
-     [session])
+       (when list-remotes? (refresh!))
+       nil)
+     [session list-remotes?])
     [:div#graphs
      (when-not (util/capacitor?)
        [:h1.title (t :graph/all-graphs)])
@@ -364,9 +381,11 @@
        (when (seq local-graphs)
          (repos-inner local-graphs))]
 
-      (when (and list-remotes? (seq remote-graphs))
+      (when (and private-mobile? (not list-remotes?))
+        [:p.mt-4 (t :graph/remote-login-error)])
+      (when (and list-remotes? (or private-mobile? (seq remote-graphs)))
         [:<>
-         (when (seq own-graphs)
+         (when (or private-mobile? (seq own-graphs))
            [:div
             [:hr.mt-8]
             [:div.flex.align-items.justify-between
@@ -377,7 +396,13 @@
                 (when remotes-loading? [:small.pl-2 (ui/loading nil)])]
                :background "gray"
                :disabled remotes-loading?
-               :on-click (fn [] (rtc-handler/<get-remote-graphs)))]]
+               :on-click refresh!)]]
+            (when private-mobile?
+              [:p.text-sm.break-all.mb-2 (config/db-sync-http-base)])
+            (cond
+              list-error [:p.text-red-500 {:role "alert"} list-error]
+              (and private-mobile? (not remotes-loading?) (empty? remote-graphs))
+              [:p (t :graph/remote-empty)])
             (repos-inner own-graphs)])
 
          (when (seq shared-graphs)

@@ -8,7 +8,7 @@ const config: CapacitorConfig = {
   appId: 'io.github.air391.logseq',
   appName: 'Logseq',
   webDir: 'static/mobile',
-  loggingBehavior: 'debug',
+  loggingBehavior: 'none',
   server: {
     androidScheme: 'http',
   },

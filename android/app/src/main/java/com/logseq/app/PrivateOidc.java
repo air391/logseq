@@ -71,12 +71,26 @@ public class PrivateOidc extends Plugin {
 
     @PluginMethod
     public void request(PluginCall call) {
+        send(call, false);
+    }
+
+    @PluginMethod
+    public void graphList(PluginCall call) {
+        send(call, true);
+    }
+
+    private void send(PluginCall call, boolean graphs) {
         getBridge().execute(() -> {
             HttpsURLConnection conn = null;
             try {
                 URL url = endpoint(call);
                 String body = call.getString("body", "");
-                if (body.isEmpty() ? !(url.getPath().endsWith("/.well-known/openid-configuration")
+                String token = call.getString("token", "");
+                if (graphs) {
+                    if (!body.isEmpty() || !url.getPath().endsWith("/graphs") || url.getQuery() != null
+                            || !token.matches("[a-zA-Z0-9_-]+\\.[a-zA-Z0-9_-]+\\.[a-zA-Z0-9_-]+"))
+                        throw new IllegalArgumentException();
+                } else if (body.isEmpty() ? !(url.getPath().endsWith("/.well-known/openid-configuration")
                     || url.getPath().endsWith("/protocol/openid-connect/certs"))
                     : !url.getPath().endsWith("/protocol/openid-connect/token"))
                     throw new IllegalArgumentException();
@@ -85,6 +99,7 @@ public class PrivateOidc extends Plugin {
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(15000);
                 conn.setUseCaches(false);
+                if (graphs) conn.setRequestProperty("Authorization", "Bearer " + token);
                 if (!body.isEmpty()) {
                     conn.setRequestMethod("POST");
                     conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
@@ -97,7 +112,7 @@ public class PrivateOidc extends Plugin {
                 try (InputStream in = status >= 400 ? conn.getErrorStream() : conn.getInputStream()) {
                     ByteArrayOutputStream bytes = new ByteArrayOutputStream();
                     byte[] buffer = new byte[8192];
-                    for (int n; (n = in.read(buffer)) != -1;) {
+                    for (int n; in != null && (n = in.read(buffer)) != -1;) {
                         if (bytes.size() + n > 1048576) throw new IllegalArgumentException();
                         bytes.write(buffer, 0, n);
                     }

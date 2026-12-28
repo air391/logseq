@@ -8,6 +8,7 @@
             [frontend.context.i18n :refer [t]]
             [frontend.handler.route :as route-handler]
             [frontend.handler.user :as user]
+            [frontend.mobile.util :as mobile-util]
             [frontend.modules.shortcut.core :as shortcut]
             [frontend.state :as state]
             [io.factorhouse.hsx.core :as hsx]
@@ -381,7 +382,14 @@
                   (set-pending! true)
                   (set-failed! false)
                   (-> (user/<private-login! (string/trim issuer) (string/trim client) (string/trim server))
-                      (.then (fn [_] (shui/dialog-close!)))
+                      (.then (fn [_]
+                               (set-pending! false)
+                               (if (mobile-util/native-android?)
+                                 (do (shui/popup-hide!)
+                                     (when (= :user-login (state/get-current-route))
+                                       (route-handler/redirect! {:to :home}))
+                                     (state/pub-event! [:mobile/set-tab "graphs"]))
+                                 (shui/dialog-close!))))
                       (.catch (fn [_] (set-pending! false) (set-failed! true)))))}
       (if pending (t :account/oidc-waiting) (t :account/oidc-login)))]))
 

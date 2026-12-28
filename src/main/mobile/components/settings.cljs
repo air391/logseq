@@ -279,7 +279,7 @@
        [:span.text-base (t :mobile.settings/check-log)]]
 
       [:div.mobile-setting-item
-       {:on-click #(state/pub-event! [:go/sync-server-settings])}
+       (when-not (config/oidc?) {:on-click #(state/pub-event! [:go/sync-server-settings])})
        [:span.text-base (t :settings.sync-server/url)]
        [:span.text-sm.opacity-70
         (if-let [custom (config/get-custom-sync-server-url)]

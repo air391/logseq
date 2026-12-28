@@ -7,6 +7,7 @@
             [frontend.handler.notification :as notification]
             [frontend.handler.repo :as repo-handler]
             [frontend.handler.user :as user-handler]
+            [frontend.mobile.util :as mobile-util]
             [frontend.persist-db :as persist-db]
             [frontend.state :as state]
             [frontend.util :as util]
@@ -47,9 +48,16 @@
 
 (defn fetch-json
   [url opts {:keys [response-schema error-schema] :or {error-schema :error}}]
-  (p/let [resp (js/fetch url (clj->js (with-auth-headers opts)))
+  (p/let [resp (if (and (= :graphs/list response-schema)
+                        (mobile-util/native-android?)
+                        (config/oidc?))
+                 (js-invoke (aget js/window "privateOidc") "graphList" url)
+                 (js/fetch url (clj->js (with-auth-headers opts))))
           text (.text resp)
-          data (when (seq text) (js/JSON.parse text))]
+          data (when (seq text)
+                 (try (js/JSON.parse text)
+                      (catch :default _
+                        (throw (ex-info "Unexpected response format" {:status (.-status resp)})))))]
     (if (.-ok resp)
       (let [body (js->clj data :keywordize-keys true)
             body (if response-schema
@@ -387,7 +395,7 @@
         (-> (p/let [_ (user-handler/<ensure-id&access-token!)
                     resp (when (current-session?)
                            (fetch-json (str base "/graphs")
-                                       {:method "GET"}
+                                       {:method "GET" :cache "no-store" :redirect "error"}
                                        {:response-schema :graphs/list}))
                     _ (when (current-session?)
                         (<ensure-user-rsa-keys-on-server! {:server-rsa-keys-exists?

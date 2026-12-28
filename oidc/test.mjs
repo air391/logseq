@@ -62,3 +62,43 @@ test('reject unexpected endpoint',async()=>{
   assert.throws(()=>settings(issuer,'app','http://example.org'))
   await assert.rejects(discover(profile,fixture({endpoint:'https://example.com/token'}).transport))
 })
+
+test('Android loads graphs only from the signed-in server and clears the session',async t=>{
+  const f=fixture()
+  const values=new Map()
+  const urls=[]
+  let stored
+  globalThis.window={
+    localStorage:{
+      setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k),removeItem:k=>values.delete(k)
+    },
+    Capacitor:{nativePromise:async(plugin,method,data)=>{
+      assert.equal(plugin,'PrivateOidc')
+      if(method==='authorize')return {url:f.browser(data.url)}
+      if(method==='graphList'){
+        urls.push(data.url)
+        assert.equal(data.token.split('.').length,3)
+        return {status:200,body:JSON.stringify({graphs:[{'graph-name':'test'}]})}
+      }
+      const res=await f.transport(data.url,{body:data.body})
+      return {status:res.status,body:await res.text()}
+    }}
+  }
+  t.after(()=>{delete globalThis.window})
+  await import('./client.mjs?androidTest')
+  const auth=window.privateOidc
+  const save=async value=>{stored=value;return true}
+  const url=profile.sync+'/graphs'
+  await assert.rejects(auth.graphList(url))
+  await auth.signIn(issuer,profile.clientId,profile.sync,save)
+  await assert.rejects(auth.graphList('https://other.example.org/graphs'))
+  await assert.rejects(auth.graphList(url+'?test'))
+  assert.equal((await (await auth.graphList(url)).json()).graphs.length,1)
+  await import('./client.mjs?androidRestart')
+  const restored=window.privateOidc
+  await restored.resume(async()=>stored,save)
+  assert.equal((await restored.graphList(url)).status,200)
+  restored.clear()
+  await assert.rejects(restored.graphList(url))
+  assert.deepEqual(urls,[url,url])
+})

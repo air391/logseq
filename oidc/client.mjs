@@ -66,4 +66,14 @@ function clear() {
   context=session=inFlight=null
   storage.removeItem(key)
 }
-window.privateOidc=Object.freeze({signIn,resume,clear,profile})
+// Only the configured graph list may use this native transport.
+async function graphList(url) {
+  const config=profile()
+  const n=generation
+  if (win || !session?.id || !same(config,session.config) ||
+      url !== config.sync+'/graphs' || session.until <= Date.now()) throw Error('No active session')
+  const result=await call('graphList',{url,token:session.id})
+  check(n)
+  return new Response(result.body || null,{status:result.status,headers:{'content-type':'application/json'}})
+}
+window.privateOidc=Object.freeze({signIn,resume,clear,profile,graphList})

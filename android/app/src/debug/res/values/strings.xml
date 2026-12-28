@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Logseq Private Check</string>
+    <string name="title_activity_main">Logseq Private Check</string>
+    <string name="package_name">io.github.air391.logseq.check</string>
+</resources>

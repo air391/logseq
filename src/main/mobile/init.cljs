@@ -70,19 +70,23 @@
       (p/catch (fn [error]
                  (log/warn ::network-status-read-failed error)))))
 
+(defn- navigation-url [data]
+  ;; OIDC callbacks belong to the native plugin. Never log or route authorization codes.
+  (let [url (some-> data (aget "url"))]
+    (when (and url (not (string/starts-with? url "io.github.air391.logseq:")))
+      url)))
+
 (defn- general-init!
   "Initialize event listeners used by both iOS and Android"
   []
   (.addListener App "appUrlOpen"
                 (fn [^js data]
-                  (log/info ::app-url-open data)
-                  (when-let [url (.-url data)]
+                  (when-let [url (navigation-url data)]
                     (handle-incoming-url! url))))
 
   (-> (.getLaunchUrl App)
       (p/then (fn [^js data]
-                (when-let [url (.-url data)]
-                  (log/info ::launch-url data)
+                (when-let [url (navigation-url data)]
                   (reset! mobile-state/*app-launch-url url)
                   (when (= url "logseq://mobile/go/quick-add")
                     (mobile-state/set-tab! "capture")

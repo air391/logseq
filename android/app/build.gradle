@@ -21,6 +21,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            applicationIdSuffix ".check"
+            versionNameSuffix "-check"
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
