@@ -1,0 +1,74 @@
+name: Android Notes release
+on:
+  push:
+    branches: [feat/android-notes]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-notes-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  ENABLE_FILE_SYNC_PRODUCTION: 'true'
+  ENABLE_PLUGINS: 'false'
+jobs:
+  compile:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: DeLaGuardo/setup-clojure@13.5
+        with:
+          cli: '1.12.4.1618'
+      - working-directory: oidc
+        run: |
+          npm ci
+          npm test
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: clj-${{ matrix.platform }}-${{ hashFiles('**/deps.edn') }}
+      - run: pnpm install --frozen-lockfile
+      - name: Build unsigned Notes release
+        run: |
+          set -eu
+          pnpm release-mobile
+          npm --prefix oidc run build
+          cp static/js/private-auth.js static/mobile/js/
+          grep -q notes-deployment static/mobile/index.html
+          grep -q private-auth static/mobile/index.html
+          echo 'window.notesDeployment = null;' > static/mobile/js/notes-deployment.js
+          pnpm exec cap sync android
+          cd android
+          chmod +x gradlew
+          export NOTES_VERSION_CODE=$((10000 + GITHUB_RUN_NUMBER))
+          ./gradlew :app:assembleRelease
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          unzip -p "$apk" assets/public/js/private-auth.js | grep 'io.github.air391.logseq.notes:/oidc' >/dev/null
+          unzip -p "$apk" assets/public/js/notes-deployment.js | grep -q 'window.notesDeployment = null;'
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Logseq-Notes-Android-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7

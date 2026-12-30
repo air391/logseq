@@ -361,6 +361,7 @@
 
 (hsx/defc private-login []
   (let [profile (config/oidc-profile)
+        preset? (aget js/window "privateOidc" "preset")
         [issuer set-issuer!] (hooks/use-state (or (some-> profile (aget "issuer")) ""))
         [client set-client!] (hooks/use-state (or (some-> profile (aget "clientId")) ""))
         [server set-server!] (hooks/use-state (or (config/get-custom-sync-server-url) ""))
@@ -369,7 +370,7 @@
         field (fn [label value setter]
                 [:label.block label
                  [:input.w-full.border.rounded.p-2
-                  {:value value :disabled pending :autoCapitalize "none" :spellCheck false
+                  {:value value :disabled (or pending preset?) :autoCapitalize "none" :spellCheck false
                    :onChange (fn [e] (setter (.. e -target -value)))}]])]
     [:div.cp__user-login.flex.flex-col.gap-3.p-4
      (field (t :account/oidc-issuer) issuer set-issuer!)

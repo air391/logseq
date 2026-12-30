@@ -73,7 +73,7 @@
 (defn- navigation-url [data]
   ;; OIDC callbacks belong to the native plugin. Never log or route authorization codes.
   (let [url (some-> data (aget "url"))]
-    (when (and url (not (string/starts-with? url "io.github.air391.logseq:")))
+    (when (and url (not (string/starts-with? url "io.github.air391.logseq.notes:")))
       url)))
 
 (defn- general-init!

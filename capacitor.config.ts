@@ -5,8 +5,8 @@ import * as fs from 'fs'
 const version = fs.readFileSync('static/package.json', 'utf8').match(/"version": "(.*?)"/)?.at(1) ?? '0.0.0'
 
 const config: CapacitorConfig = {
-  appId: 'io.github.air391.logseq',
-  appName: 'Logseq',
+  appId: 'io.github.air391.logseq.notes',
+  appName: 'Logseq Notes',
   webDir: 'static/mobile',
   loggingBehavior: 'none',
   server: {

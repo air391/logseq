@@ -1,7 +1,7 @@
 import * as oauth from 'oauth4webapi'
 
 export const windowsRedirect = 'http://localhost:8765/auth/callback'
-export const androidRedirect = 'io.github.air391.logseq:/oidc'
+export const androidRedirect = 'io.github.air391.logseq.notes:/oidc'
 
 export function endpoint(value) {
   const url = new URL(value)
@@ -57,6 +57,8 @@ export async function login(ctx, redirect, authorize) {
     scope: 'openid email profile', nonce, state, code_challenge_method: 'S256',
     code_challenge: await oauth.calculatePKCECodeChallenge(verifier)
   })
+  // Only interactive Android sign-ins should ask the browser to reauthenticate.
+  if (redirect === androidRedirect) url.searchParams.set('prompt', 'login')
   const callback = new URL(await authorize(url.href))
   if (callback.href.split('?')[0] !== redirect || callback.hash) throw Error('Invalid callback')
   const params = oauth.validateAuthResponse(server, client, callback, state)

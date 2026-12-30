@@ -52,7 +52,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <data android:scheme="io.github.air391.logseq" />
+                <data android:scheme="io.github.air391.logseq.notes" />
             </intent-filter>
         </activity>
 

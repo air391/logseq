@@ -35,6 +35,7 @@ function fixture(options = {}) {
   }
   function browser(address) {
     const q = new URL(address).searchParams
+    assert.equal(q.get('prompt'), q.get('redirect_uri') === androidRedirect ? 'login' : null)
     assert.equal(q.get('code_challenge_method'), 'S256')
     nonce=q.get('nonce')
     challenge=q.get('code_challenge')
@@ -101,4 +102,26 @@ test('Android loads graphs only from the signed-in server and clears the session
   restored.clear()
   await assert.rejects(restored.graphList(url))
   assert.deepEqual(urls,[url,url])
+})
+
+test('Notes isolates the production callback and rejects other issuers before opening the browser', async t=>{
+  assert.equal(androidRedirect, 'io.github.air391.logseq.notes:/oidc')
+  const values = new Map()
+  globalThis.window = {
+    notesDeployment:profile,
+    localStorage:{getItem:k=>values.get(k),removeItem:k=>values.delete(k)},
+    Capacitor:{nativePromise:async()=>assert.fail('unexpected request')}
+  }
+  t.after(()=>{delete globalThis.window})
+  await import('./client.mjs?notesTest')
+  const auth=window.privateOidc
+  assert.equal(auth.preset,true)
+  assert.deepEqual(auth.profile(),profile)
+  await assert.rejects(auth.signIn(issuer,profile.clientId,'https://lab.example.org'),/changing server/)
+  auth.clear()
+  assert.deepEqual(auth.profile(),profile)
+  await assert.rejects(auth.resume(()=>assert.fail('unexpected read')),/Signed out/)
+  const f=fixture()
+  await assert.rejects(login(await discover(profile,f.transport),androidRedirect,
+    u=>f.browser(u).replace(androidRedirect,'io.github.air391.logseq:/oidc')),/Invalid callback/)
 })

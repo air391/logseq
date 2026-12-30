@@ -3,6 +3,9 @@ import { windowsRedirect, androidRedirect, settings, discover, login, renew } fr
 // Only the public profile is stored in the web view. Native storage owns the session.
 const key = 'private-oidc-v1'
 const win = !!window.apis?.invoke
+const preset = !win && window.notesDeployment
+  ? Object.freeze(settings(window.notesDeployment.issuer, window.notesDeployment.clientId, window.notesDeployment.sync))
+  : null
 const call = (method, data) => win
   ? window.apis.invoke('private-oidc', [method, data])
   : window.Capacitor.nativePromise('PrivateOidc', method, data)
@@ -15,6 +18,7 @@ async function transport(url, init) {
 let context, session, inFlight, generation = 0
 const storage = window.localStorage
 const profile = () => {
+  if (preset) return preset
   const config = JSON.parse(storage.getItem(key) || 'null')
   return config ? settings(config.issuer, config.clientId, config.sync) : null
 }
@@ -32,14 +36,14 @@ async function save(config, value, persist, n) {
 async function signIn(issuer, client, sync, persist) {
   if (inFlight) throw Error("Session is busy")
   const config=settings(issuer,client,sync)
+  const previous = profile()
+  if (previous && !same(config,previous)) throw Error("Sign out before changing server")
   const n=++generation
   const ctx=await discover(config,transport)
   check(n)
   const value=await login(ctx,win?windowsRedirect:androidRedirect,
     async url=>(await call('authorize',{url})).url)
   check(n)
-  const previous = profile()
-  if (previous && !same(config,previous)) throw Error("Sign out before changing server")
   context=ctx
   return save(config,value,persist,n)
 }
@@ -48,6 +52,7 @@ async function resume(read,persist) {
   const n=generation
   const config=profile()
   if (!config) throw Error('No saved identity')
+  if (!session && !storage.getItem(key)) throw Error('Signed out')
   const run=async()=>{
     const saved=session || JSON.parse(await read())
     check(n)
@@ -76,4 +81,4 @@ async function graphList(url) {
   check(n)
   return new Response(result.body || null,{status:result.status,headers:{'content-type':'application/json'}})
 }
-window.privateOidc=Object.freeze({signIn,resume,clear,profile,graphList})
+window.privateOidc=Object.freeze({signIn,resume,clear,profile,graphList,preset:!!preset})

@@ -39,7 +39,7 @@ public class PrivateOidc extends Plugin {
             try {
                 Uri uri = Uri.parse(endpoint(call).toString());
                 state = uri.getQueryParameter("state");
-                if (state == null || !"io.github.air391.logseq:/oidc".equals(uri.getQueryParameter("redirect_uri")))
+                if (state == null || !"io.github.air391.logseq.notes:/oidc".equals(uri.getQueryParameter("redirect_uri")))
                     throw new IllegalArgumentException();
                 pending = call;
                 getActivity().startActivity(new Intent(Intent.ACTION_VIEW, uri));
@@ -60,7 +60,7 @@ public class PrivateOidc extends Plugin {
     protected void handleOnNewIntent(Intent intent) {
         Uri uri = intent.getData();
         if (pending == null || uri == null || !uri.isHierarchical()
-            || !"io.github.air391.logseq".equals(uri.getScheme())
+            || !"io.github.air391.logseq.notes".equals(uri.getScheme())
             || !"/oidc".equals(uri.getPath()) || uri.getAuthority() != null
             || !state.equals(uri.getQueryParameter("state"))) return;
         JSObject result = new JSObject();
