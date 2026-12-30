@@ -11,8 +11,9 @@ android {
         applicationId "io.github.air391.logseq.notes"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode (System.getenv("NOTES_VERSION_CODE") ?: "100").toInteger()
-        versionName "2.0.4-notes.${versionCode}"
+        def notesBuild = Integer.parseInt(System.getenv("NOTES_VERSION_CODE") ?: "100")
+        versionCode = notesBuild
+        versionName = "2.0.4-notes.${notesBuild}"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

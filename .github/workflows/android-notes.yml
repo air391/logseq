@@ -60,7 +60,7 @@ jobs:
           cd android
           chmod +x gradlew
           export NOTES_VERSION_CODE=$((10000 + GITHUB_RUN_NUMBER))
-          ./gradlew :app:assembleRelease
+          ./gradlew :app:assembleRelease --stacktrace
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
           unzip -p "$apk" assets/public/js/private-auth.js | grep 'io.github.air391.logseq.notes:/oidc' >/dev/null
